@@ -53,12 +53,32 @@ public class BombermanCore
         foreach (var player in _players) player.Tick();
         foreach (var bomb in _bombs) bomb.Tick();
 
-        
+
     }
 
     private void ChangeState(GameState newState)
     {
         State = newState;
         GameStateChange?.Invoke(newState);
+    }
+
+    public bool IsWalkable(int x, int y)
+    {
+        return GameGrid.IsWalkable(x, y);
+    }
+
+    public bool HasBomb(int x, int y)
+    {
+        return GameGrid.HasBomb(x, y, _bombs);
+    }
+
+    public int CountBombs(Player player)
+    {
+        return _bombs.Count(b => b.Owner == player);
+    }
+
+    public void AddBomb(Bomb bomb)
+    {
+        _bombs.Add(bomb);
     }
 }

@@ -61,6 +61,16 @@ public class Grid
         return tile == TileType.Empty || (canPassDestructibleWalls && tile == TileType.DestructibleWall);
     }
 
+    public bool HasBomb(int x, int y, List<Bomb> bombs)
+    {
+        if (!IsInside(x, y)) return false;
+        foreach (var bomb in bombs)
+        {
+            if (bomb.X == x && bomb.Y == y) return true;
+        }
+        return false;
+    }
+
     public bool DestroyWall(int x, int y)
     {
         if (!IsInside(x, y) || _tiles[x, y] != TileType.DestructibleWall) return false;
