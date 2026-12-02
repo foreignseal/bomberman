@@ -5,7 +5,8 @@
 
 > "From the drunk who staggered home to the destructive atom bomb, set to detonate."
 
-A game clone of the classic Bomberman game (the NES iteration).
+A game clone of the classic Bomberman game (the NES iteration), with a multiplayer gimmick.
+This project will mostly only contain the C# logic to later be implemented in a game engine.
 
 ---
 
