@@ -15,6 +15,9 @@ public class BombermanCore
 
     private readonly List<Player> _players = new();
     private readonly List<Bomb> _bombs = new();
+    
+    public IReadOnlyList<Player> Players => _players;
+    public IReadOnlyList<Bomb> Bombs => _bombs;
 
     public GameState State { get; set; } = GameState.Waiting;
     public Grid GameGrid { get; }
@@ -72,6 +75,11 @@ public class BombermanCore
         return GameGrid.HasBomb(x, y, _bombs);
     }
 
+    public Bomb? GetBomb(int x, int y)
+    {
+        return _bombs.FirstOrDefault(b => b.X == x && b.Y == y);
+    }
+
     public int CountBombs(Player player)
     {
         return _bombs.Count(b => b.Owner == player);
@@ -80,5 +88,16 @@ public class BombermanCore
     public void AddBomb(Bomb bomb)
     {
         _bombs.Add(bomb);
+    }
+
+    public void NotifyBombExploded(Bomb bomb)
+    {
+        BombExplosion?.Invoke(bomb.X, bomb.Y);
+        _bombs.Remove(bomb);
+    }
+
+    public void NotifyPlayerDied(Player player)
+    {
+        PlayerDied?.Invoke(player);
     }
 }

@@ -7,7 +7,6 @@ public class Player
     public const int FastMovement = 2;
 
     public const int MaxBombsCap = 3;
-    public const int NaturalBombRange = 5;
 
     private readonly BombermanCore _game;
 
