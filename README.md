@@ -13,3 +13,4 @@ This project will mostly only contain the C# logic to later be implemented in a 
 ### README in development.
 
 Run with `dotnet run --project bomberman`
+Run tests with `dotnet run --project bomber -- tests`

@@ -102,11 +102,13 @@ public class Player
         if (_activePowerUps.FirstOrDefault(p => p.Type == powerUp.Type) is { } existingPowerUp)
         {
             existingPowerUp.Refresh();
+            Score += 100;
             _game.NotifyPowerUpCollected(this, powerUp);
             return;
         }
 
         _activePowerUps.Add(powerUp);
+            Score += 50;
         _game.NotifyPowerUpCollected(this, powerUp);
     }
 
