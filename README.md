@@ -1,4 +1,4 @@
-![foreignWebsite-v1](./.github/readme-logo.png)
+![foreignBomberman](./.github/readme-logo.png)
 
 
 <h1 align="center">foreignBomberman</h1>
