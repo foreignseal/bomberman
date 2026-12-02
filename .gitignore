@@ -1,0 +1,27 @@
+# Build outputs
+bin/
+obj/
+out/
+
+# User-specific & IDE files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.idea/
+*.swp
+
+# Test & coverage results
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+
+# NuGet / packages
+*.nupkg
+*.snupkg
+
+# OS files
+.DS_Store
+Thumbs.db
