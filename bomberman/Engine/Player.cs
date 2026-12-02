@@ -31,13 +31,22 @@ public class Player
     {
         if (MoveCooldownTicks > 0) MoveCooldownTicks--;
         
-        foreach (var pUp in _activePowerUps)
+        for (int i = _activePowerUps.Count - 1; i >= 0; i--)
         {
-            pUp.Tick();
+            if (!IsAlive) _activePowerUps.RemoveAt(i);
+            else
+            {
+                var pUp = _activePowerUps[i];
+                pUp.Tick();
+                if (pUp.IsExpired)
+                {
+                    _activePowerUps.RemoveAt(i);
+                    _game.NotifyPowerUpExpired(this, pUp);
+                }
+            }
         }
-
-        _activePowerUps.RemoveAll(p => p.IsExpired);
     }
+    
 
     public bool Move(int dx, int dy)
     {
@@ -49,10 +58,12 @@ public class Player
         int tY = Y + dy;
 
         if (!_game.IsWalkable(tX, tY, HasPowerUp(PowerType.NoClip))) return false;
-        if (!_game.HasBomb(tX, tY) && !HasPowerUp(PowerType.BombNoClip)) return false;
+        if (_game.HasBomb(tX, tY) && !HasPowerUp(PowerType.BombNoClip)) return false;
 
         X = tX;
         Y = tY;
+
+        _game.TryCollectPowerUp(this);
 
         MoveCooldownTicks = HasPowerUp(PowerType.Speed) ? FastMovement : BaseMovement;
         return true;
@@ -75,10 +86,10 @@ public class Player
 
     public void Remote(Bomb bomb)
     {
-        if (!IsAlive || !HasPowerUp(PowerType.Remote)) return;
+        if (_game.State != GameState.Playing || !IsAlive) return;
         if (bomb.Owner != this) return;
-
-        bomb.Explode();
+        
+        bomb.RequestRemote();
     }
 
     public void AddScore(int points)
@@ -91,10 +102,12 @@ public class Player
         if (_activePowerUps.FirstOrDefault(p => p.Type == powerUp.Type) is { } existingPowerUp)
         {
             existingPowerUp.Refresh();
+            _game.NotifyPowerUpCollected(this, powerUp);
             return;
         }
 
         _activePowerUps.Add(powerUp);
+        _game.NotifyPowerUpCollected(this, powerUp);
     }
 
     public void Die() => IsAlive = false;

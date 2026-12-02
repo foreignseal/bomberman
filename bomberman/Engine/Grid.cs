@@ -79,9 +79,10 @@ public class Grid
         return true;
     }
 
-    public void placePowerUp(int x, int y)
+    public void PlaceDestructibleWall(int x, int y)
     {
-        // Power-Up Class
+        if (!IsInside(x, y) || _tiles[x, y] != TileType.Empty) return;
+        _tiles[x, y] = TileType.DestructibleWall;
     }
 
 }

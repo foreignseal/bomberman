@@ -11,7 +11,6 @@ public class Bomb
     public int RemainingFuse { get; private set; }
 
     public bool HasExploded { get; private set; }
-    public bool IsReadyToExplode => !HasExploded && RemainingFuse <= 0;
 
     public Bomb(int x, int y, Player owner, BombermanCore game)
     {
@@ -19,11 +18,21 @@ public class Bomb
         Y = y;
         Owner = owner;
         _game = game;
+        RemainingFuse = BombermanCore.FuseTicks;
     }
 
     public void Tick()
     {
         if (!HasExploded && RemainingFuse > 0) RemainingFuse--;
+        if (RemainingFuse <= 0 && !HasExploded) Explode();
+    }
+
+    public void RequestRemote()
+    {
+        if (!Owner.HasPowerUp(PowerType.Remote)) return;
+        if (HasExploded) return;
+
+        RemainingFuse = 0;
     }
 
     public IReadOnlyList<(int x, int y)> Explode()
@@ -52,6 +61,7 @@ public class Bomb
                 if (_game.GameGrid.DestroyWall(tX, tY))
                 {
                     Owner.AddScore(100);
+                    _game.NotifyBlockDestroyed(tX, tY);
                     break;
                 }
 
@@ -60,7 +70,7 @@ public class Bomb
             }
         }
 
-        _game.NotifyBombExploded(this);
+        _game.NotifyBombExploded(this, blastCells);
 
         foreach (var player in _game.Players)
         {
@@ -68,7 +78,7 @@ public class Bomb
 
             if (player == Owner && player.HasPowerUp(PowerType.BlastNoClip)) continue;
             if (player.HasPowerUp(PowerType.Invincible)) continue;
-            
+
             player.Die();
 
             if (player != Owner) Owner.AddScore(500);
