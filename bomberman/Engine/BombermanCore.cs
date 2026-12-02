@@ -65,9 +65,9 @@ public class BombermanCore
         GameStateChange?.Invoke(newState);
     }
 
-    public bool IsWalkable(int x, int y)
+    public bool IsWalkable(int x, int y, bool noClip = false)
     {
-        return GameGrid.IsWalkable(x, y);
+        return GameGrid.IsWalkable(x, y, noClip);
     }
 
     public bool HasBomb(int x, int y)

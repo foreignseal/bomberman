@@ -35,9 +35,11 @@ public class Bomb
         var chainedBombs = new List<Bomb>();
         (int dx, int dy)[] directions = { (0, -1), (0, 1), (-1, 0), (1, 0) };
 
+        int range = Owner.HasPowerUp(PowerType.MoreRange) ? 25 : 5;
+
         foreach (var (dx, dy) in directions)
         {
-            for (int i = 1; i <= 5; i++)
+            for (int i = 1; i <= range; i++)
             {
                 int tX = X + dx * i;
                 int tY = Y + dy * i;
@@ -64,6 +66,9 @@ public class Bomb
         {
             if (!player.IsAlive || !blastCells.Contains((player.X, player.Y))) continue;
 
+            if (player == Owner && player.HasPowerUp(PowerType.BlastNoClip)) continue;
+            if (player.HasPowerUp(PowerType.Invincible)) continue;
+            
             player.Die();
 
             if (player != Owner) Owner.AddScore(500);

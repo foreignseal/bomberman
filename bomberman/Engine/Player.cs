@@ -17,6 +17,9 @@ public class Player
     
     public int MoveCooldownTicks { get; private set; }
 
+    private readonly List<PowerUp> _activePowerUps = new();
+    public IReadOnlyList<PowerUp> ActivePowerUps => _activePowerUps;
+
     public Player(int startX, int startY, BombermanCore game)
     {
         X = startX;
@@ -27,6 +30,13 @@ public class Player
     public void Tick()
     {
         if (MoveCooldownTicks > 0) MoveCooldownTicks--;
+        
+        foreach (var pUp in _activePowerUps)
+        {
+            pUp.Tick();
+        }
+
+        _activePowerUps.RemoveAll(p => p.IsExpired);
     }
 
     public bool Move(int dx, int dy)
@@ -38,22 +48,24 @@ public class Player
         int tX = X + dx;
         int tY = Y + dy;
 
-        if (!_game.IsWalkable(tX, tY)) return false;
-        if (!_game.HasBomb(tX, tY)) return false;
+        if (!_game.IsWalkable(tX, tY, HasPowerUp(PowerType.NoClip))) return false;
+        if (!_game.HasBomb(tX, tY) && !HasPowerUp(PowerType.BombNoClip)) return false;
 
         X = tX;
         Y = tY;
 
-        MoveCooldownTicks = BaseMovement;
+        MoveCooldownTicks = HasPowerUp(PowerType.Speed) ? FastMovement : BaseMovement;
         return true;
     }
 
-    public Bomb PlaceBomb ()
+    public Bomb? PlaceBomb ()
     {
         if (_game.State != GameState.Playing || !IsAlive) return null;
         if (_game.GameGrid.GetTile(X, Y) != TileType.Empty) return null;
         if (_game.HasBomb(X, Y)) return null;
-        if (_game.CountBombs(this) >= MaxBombsCap) return null;
+
+        int currentCap = HasPowerUp(PowerType.MoreBomb) ? 10 : MaxBombsCap;
+        if (_game.CountBombs(this) >= currentCap) return null;
 
         var bomb = new Bomb(X, Y, this, _game);
         _game.AddBomb(bomb);
@@ -61,10 +73,30 @@ public class Player
         return bomb;
     }
 
+    public void Remote(Bomb bomb)
+    {
+        if (!IsAlive || !HasPowerUp(PowerType.Remote)) return;
+        if (bomb.Owner != this) return;
+
+        bomb.Explode();
+    }
+
     public void AddScore(int points)
     {
         Score += points;
     }
 
+    public void AddPowerUp(PowerUp powerUp)
+    {
+        if (_activePowerUps.FirstOrDefault(p => p.Type == powerUp.Type) is { } existingPowerUp)
+        {
+            existingPowerUp.Refresh();
+            return;
+        }
+
+        _activePowerUps.Add(powerUp);
+    }
+
     public void Die() => IsAlive = false;
+    public bool HasPowerUp(PowerType type) => _activePowerUps.Any(p => p.Type == type && !p.IsExpired);
 }
