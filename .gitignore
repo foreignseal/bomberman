@@ -9,6 +9,7 @@ out/
 *.userosscache
 *.sln.docstates
 .vs/
+.vscode/
 .idea/
 *.swp
 
@@ -25,3 +26,37 @@ TestResults/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Unity
+bomberman-unity/[Ll]ibrary/
+bomberman-unity/[Tt]emp/
+bomberman-unity/[Oo]bj/
+bomberman-unity/[Bb]uild/
+bomberman-unity/[Bb]uilds/
+bomberman-unity/[Ll]ogs/
+bomberman-unity/[Uu]ser[Ss]ettings/
+bomberman-unity/[Mm]emory[Cc]aptures/
+bomberman-unity/[Rr]ecordings/
+bomberman-unity/.utmp/
+bomberman-unity/Assets/AssetStoreTools*
+bomberman-unity/Assets/Plugins/Editor/JetBrains*
+bomberman-unity/*.csproj
+bomberman-unity/*.sln
+bomberman-unity/*.slnx
+*.unityproj
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+*.apk
+*.aab
+*.unitypackage
+*.app
+crashlytics-build.properties
