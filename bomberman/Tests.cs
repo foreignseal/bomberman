@@ -444,10 +444,165 @@ public static class Tests
 
             bool wasRevealed = !target.IsHidden && revealed == target;
 
+            AdvanceTicks(game, BombermanCore.ExplosionTicks);
+
             var collector = new Player(bx, by, game);
             collector.Move(target.X - bx, target.Y - by);
 
             return wasRevealed && collected == target && collector.HasPowerUp(target.Type);
+        });
+
+        Test("22. Same seed generates identical walls and power-ups", () =>
+        {
+            var s1 = new MatchSettings { Seed = 12345, PowerUpsEnabled = true };
+            var s2 = new MatchSettings { Seed = 12345, PowerUpsEnabled = true };
+            var g1 = new BombermanCore(15, 13, s1);
+            var g2 = new BombermanCore(15, 13, s2);
+            g1.AddPlayer(new Player(1, 1, g1));
+            g1.AddPlayer(new Player(13, 11, g1));
+            g2.AddPlayer(new Player(1, 1, g2));
+            g2.AddPlayer(new Player(13, 11, g2));
+            g1.Start();
+            g2.Start();
+
+            for (int x = 0; x < g1.GameGrid.Width; x++)
+            {
+                for (int y = 0; y < g1.GameGrid.Height; y++)
+                {
+                    if (g1.GameGrid.GetTile(x, y) != g2.GameGrid.GetTile(x, y)) return false;
+                }
+            }
+
+            if (g1.PowerUps.Count != g2.PowerUps.Count) return false;
+            for (int i = 0; i < g1.PowerUps.Count; i++)
+            {
+                if (g1.PowerUps[i].X != g2.PowerUps[i].X
+                    || g1.PowerUps[i].Y != g2.PowerUps[i].Y
+                    || g1.PowerUps[i].Type != g2.PowerUps[i].Type) return false;
+            }
+
+            return g1.ActiveSeed == 12345 && g2.ActiveSeed == 12345;
+        });
+
+        Test("23. PowerUpsEnabled false spawns no power-ups", () =>
+        {
+            var settings = new MatchSettings { Seed = 42, PowerUpsEnabled = false };
+            var game = new BombermanCore(15, 13, settings);
+            game.AddPlayer(new Player(1, 1, game));
+            game.AddPlayer(new Player(13, 11, game));
+            game.Start();
+
+            return game.PowerUps.Count == 0;
+        });
+
+        Test("24. Custom map loads tiles from CustomMapData", () =>
+        {
+            int w = 7, h = 5;
+            var tiles = new TileType[w * h];
+            for (int x = 0; x < w; x++)
+            {
+                for (int y = 0; y < h; y++)
+                {
+                    bool border = x == 0 || x == w - 1 || y == 0 || y == h - 1;
+                    tiles[y * w + x] = border ? TileType.SolidWall : TileType.Empty;
+                }
+            }
+            tiles[2 * w + 3] = TileType.DestructibleWall;
+
+            var customMap = new CustomMapData("Arena", w, h, tiles);
+            var settings = new MatchSettings { MapMode = MapMode.Custom, CustomMap = customMap, PowerUpsEnabled = false };
+            var game = new BombermanCore(15, 13, settings);
+            game.AddPlayer(new Player(1, 1, game));
+            game.AddPlayer(new Player(5, 3, game));
+            game.Start();
+
+            return game.GameGrid.Width == w
+                && game.GameGrid.Height == h
+                && game.GameGrid.GetTile(3, 2) == TileType.DestructibleWall
+                && game.GameGrid.GetTile(2, 2) == TileType.Empty;
+        });
+
+        Test("25. Explosion lingers for ExplosionTicks, kills player stepping in, and fires ExplosionEnded", () =>
+        {
+            var game = new BombermanCore();
+            var p1 = new Player(1, 1, game);
+            var p2 = new Player(1, 3, game);
+            game.AddPlayer(p1);
+            game.AddPlayer(p2);
+            game.Start();
+            ClearWalls(game);
+
+            bool endedFired = false;
+            game.ExplosionEnded += _ => endedFired = true;
+
+            p1.Move(1, 0);
+            AdvanceTicks(game, Player.BaseMovement);
+            var bomb = p1.PlaceBomb();
+            p1.Move(-1, 0);
+            AdvanceTicks(game, Player.BaseMovement);
+            p1.Move(0, 1);
+
+            bomb!.Explode();
+            bool activeAfterDetonation = game.HasActiveExplosion(2, 1) && game.Explosions.Count == 1;
+
+            AdvanceTicks(game, BombermanCore.ExplosionTicks - 1);
+            bool stillActiveAtTick5 = game.HasActiveExplosion(2, 1) && !endedFired;
+
+            game.Tick();
+            bool clearedAtTick6 = !game.HasActiveExplosion(2, 1) && game.Explosions.Count == 0 && endedFired;
+
+            var game2 = new BombermanCore();
+            var a = new Player(1, 1, game2);
+            var b = new Player(3, 2, game2);
+            game2.AddPlayer(a);
+            game2.AddPlayer(b);
+            game2.Start();
+            ClearWalls(game2);
+
+            a.Move(1, 0);
+            AdvanceTicks(game2, Player.BaseMovement);
+            var bomb2 = a.PlaceBomb();
+            a.Move(-1, 0);
+            AdvanceTicks(game2, Player.BaseMovement);
+            a.Move(0, 1);
+            bomb2!.Explode();
+
+            b.Move(0, -1);
+            bool killedSteppingIntoFlame = !b.IsAlive && game2.State == GameState.GameOver;
+
+            return activeAfterDetonation && stillActiveAtTick5 && clearedAtTick6 && killedSteppingIntoFlame;
+        });
+
+        Test("26. Pause freezes game, only pauser can resume, auto-resumes after 30s, and respects pause limit", () =>
+        {
+            var settings = new MatchSettings { MaxPausesPerPlayer = 1 };
+            var game = new BombermanCore(15, 13, settings);
+            var p1 = new Player(1, 1, game);
+            var p2 = new Player(13, 11, game);
+            game.AddPlayer(p1);
+            game.AddPlayer(p2);
+            game.Start();
+
+            int ticksBefore = game.RemainingTicks;
+            bool p1Paused = p1.RequestPause();
+            bool isPaused = game.State == GameState.Paused && game.PausedBy == p1;
+
+            AdvanceTicks(game, 10);
+            bool matchTimeFrozen = game.RemainingTicks == ticksBefore;
+            bool moveBlocked = !p1.Move(1, 0);
+            bool p2CannotResume = !p2.RequestResume() && game.State == GameState.Paused;
+
+            bool p1Resumed = p1.RequestResume();
+            bool backToPlaying = game.State == GameState.Playing && game.PausedBy == null;
+            bool p1BlockedSecondPause = !p1.RequestPause();
+
+            bool p2Paused = p2.RequestPause();
+            AdvanceTicks(game, BombermanCore.MaxPauseTicks);
+            bool autoResumedAfter30s = game.State == GameState.Playing && game.PausedBy == null;
+
+            return p1Paused && isPaused && matchTimeFrozen && moveBlocked
+                && p2CannotResume && p1Resumed && backToPlaying
+                && p1BlockedSecondPause && p2Paused && autoResumedAfter30s;
         });
 
         Console.WriteLine($"\n{passed} passed, {failed} failed.");
