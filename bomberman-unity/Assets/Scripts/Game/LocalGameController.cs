@@ -8,6 +8,7 @@ public class LocalGameController : MonoBehaviour
 {
     [Header("Scene References")]
     [SerializeField] private BoardView boardView;
+    [SerializeField] private GameHUD gameHUD;
     [SerializeField] private InputActionAsset inputActions;
 
     [Header("Match Settings (Local)")]
@@ -99,6 +100,13 @@ public class LocalGameController : MonoBehaviour
         boardView.SpawnPlayer(0, Player1.X, Player1.Y);
         boardView.SpawnPlayer(1, Player2.X, Player2.Y);
 
+        if (gameHUD != null)
+        {
+            gameHUD.ResetDisplay();
+            gameHUD.SetActiveScoreSlots(Game.Players.Count);
+            RefreshHUD();
+        }
+
         Debug.Log($"[LocalMatch] Started! Size: {clampedW}x{clampedH} | Active Seed: {Game.ActiveSeed} | Hidden PowerUps: {Game.PowerUps.Count}");
     }
 
@@ -124,11 +132,15 @@ public class LocalGameController : MonoBehaviour
         // Advance the engine at a fixed 12 ticks/sec regardless of monitor FPS
         // Accumulator handles when alt-tab (for example) causes deltaTime spikes.
         _tickAccumulator += Mathf.Min(Time.deltaTime, 0.25f);
+        bool ticked = false;
         while (_tickAccumulator >= TickInterval)
         {
             _tickAccumulator -= TickInterval;
             Game.Tick();
+            ticked = true;
         }
+
+        if (ticked) RefreshTimer();
     }
 
     // Converts a Unity Vector2 input into one cardinal engine step
@@ -258,6 +270,7 @@ public class LocalGameController : MonoBehaviour
     private void OnBlockDestroyed(int x, int y)
     {
         boardView.ClearWall(x, y);
+        RefreshScores();
     }
 
     private void OnBombPlaced(Bomb bomb)
@@ -290,6 +303,7 @@ public class LocalGameController : MonoBehaviour
     private void OnPowerUpCollected(Player player, PowerUp powerUp, int x, int y)
     {
         boardView.RemovePowerUp(x, y);
+        RefreshScores();
         Debug.Log($"[LocalMatch] Player {(player == Player1 ? 1 : 2)} collected {powerUp.Type} (Score: {player.Score})");
     }
 
@@ -302,11 +316,36 @@ public class LocalGameController : MonoBehaviour
     {
         int index = player == Player1 ? 0 : 1;
         boardView.RemovePlayer(index);
+        RefreshScores();
         Debug.Log($"[LocalMatch] Player {index + 1} died!");
     }
 
     private void OnGameStateChange(GameState newState)
     {
         Debug.Log($"[LocalMatch] Game state -> {newState}");
+    }
+
+    // HUD
+    private void RefreshHUD()
+    {
+        RefreshTimer();
+        RefreshScores();
+    }
+
+    private void RefreshTimer()
+    {
+        if (gameHUD == null || Game == null) return;
+        // Ceil so 03:00 holds for the first second and 00:00 hits right on timeout
+        int seconds = Mathf.CeilToInt((float)Game.RemainingTicks / BombermanCore.TicksPerSecond);
+        gameHUD.SetTimer(seconds);
+    }
+
+    private void RefreshScores()
+    {
+        if (gameHUD == null || Game == null) return;
+        for (int i = 0; i < Game.Players.Count; i++)
+        {
+            gameHUD.SetScore(i, Game.Players[i].Score);
+        }
     }
 }
