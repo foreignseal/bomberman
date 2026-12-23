@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using Bomberman.Engine;
 
 public class LocalGameController : MonoBehaviour
@@ -9,7 +10,9 @@ public class LocalGameController : MonoBehaviour
     [Header("Scene References")]
     [SerializeField] private BoardView boardView;
     [SerializeField] private GameHUD gameHUD;
+    [SerializeField] private MatchOverlayUI matchOverlay;
     [SerializeField] private InputActionAsset inputActions;
+    [SerializeField] private string mainMenuSceneName = "MainMenu";
 
     [Header("Match Settings (Local)")]
     [SerializeField] private int minGridWidth = 7;
@@ -43,6 +46,7 @@ public class LocalGameController : MonoBehaviour
     private void Awake()
     {
         BindInputActions();
+        SubscribeOverlayEvents();
     }
 
     private void Start()
@@ -63,6 +67,7 @@ public class LocalGameController : MonoBehaviour
     private void OnDestroy()
     {
         UnbindInputCallbacks();
+        UnsubscribeOverlayEvents();
         UnsubscribeGameEvents();
     }
 
@@ -110,6 +115,8 @@ public class LocalGameController : MonoBehaviour
             RefreshHUD();
         }
 
+        matchOverlay?.HideAll();
+
         Debug.Log($"[LocalMatch] Started! Size: {clampedW}x{clampedH} | Active Seed: {Game.ActiveSeed} | Hidden PowerUps: {Game.PowerUps.Count}");
     }
 
@@ -147,6 +154,11 @@ public class LocalGameController : MonoBehaviour
         {
             RefreshTimer();
             RefreshPowerUps();
+
+            if (Game.State == GameState.Paused)
+            {
+                matchOverlay?.SetPauseInfo(FormatPauseText());
+            }
         }
     }
 
@@ -333,6 +345,85 @@ public class LocalGameController : MonoBehaviour
     private void OnGameStateChange(GameState newState)
     {
         Debug.Log($"[LocalMatch] Game state -> {newState}");
+
+        if (matchOverlay == null) return;
+
+        switch (newState)
+        {
+            case GameState.Playing:
+                matchOverlay.HideAll();
+                break;
+
+            case GameState.Paused:
+                matchOverlay.ShowPause(FormatPauseText(), canResume: true, canRestart: true);
+                break;
+
+            case GameState.GameOver:
+                RefreshScores();
+                matchOverlay.ShowGameOver(GetGameOverTitle(), GetScoresSummary(), canRematch: true);
+                break;
+        }
+    }
+
+    // Overlay callbacks
+    private void SubscribeOverlayEvents()
+    {
+        if (matchOverlay == null) return;
+
+        matchOverlay.ResumeClicked += ResumeMatch;
+        matchOverlay.RestartClicked += StartNewLocalMatch;
+        matchOverlay.RematchClicked += StartNewLocalMatch;
+        matchOverlay.MainMenuClicked += ReturnToMainMenu;
+    }
+
+    private void UnsubscribeOverlayEvents()
+    {
+        if (matchOverlay == null) return;
+
+        matchOverlay.ResumeClicked -= ResumeMatch;
+        matchOverlay.RestartClicked -= StartNewLocalMatch;
+        matchOverlay.RematchClicked -= StartNewLocalMatch;
+        matchOverlay.MainMenuClicked -= ReturnToMainMenu;
+    }
+
+    private void ResumeMatch()
+    {
+        Player1?.RequestResume();
+    }
+
+    private void ReturnToMainMenu()
+    {
+        SceneManager.LoadScene(mainMenuSceneName);
+    }
+
+    private string FormatPauseText()
+    {
+        if (Game == null) return "PAUSED";
+        int seconds = Mathf.CeilToInt((float)Game.PauseRemainingTicks / BombermanCore.TicksPerSecond);
+        return $"PAUSED ({seconds}s)";
+    }
+
+    private string GetGameOverTitle()
+    {
+        if (Player1 == null || Player2 == null) return "";
+
+        bool p1Alive = Player1.IsAlive;
+        bool p2Alive = Player2.IsAlive;
+
+        if (p1Alive && !p2Alive) return "Player 1 won!";
+        if (p2Alive && !p1Alive) return "Player 2 won!";
+        if (!p1Alive && !p2Alive) return "Game ended in a draw!";
+
+        // Both survived until timeout, so break the tie by score
+        if (Player1.Score > Player2.Score) return "TIME'S UP... P1 won by score!";
+        if (Player2.Score > Player1.Score) return "TIME'S UP... P2 won by score!";
+        return "TIME'S UP... and it's a draw!";
+    }
+
+    private string GetScoresSummary()
+    {
+        if (Player1 == null || Player2 == null) return string.Empty;
+        return $"P1 . . . . {Player1.Score}\nP2 . . . . {Player2.Score}";
     }
 
     // HUD
