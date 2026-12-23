@@ -14,11 +14,13 @@ public class BoardView : MonoBehaviour
     [SerializeField] private Sprite solidWallSprite;
     [SerializeField] private Sprite destructibleWallSprite;
     [SerializeField] private Sprite outerBorderSprite;
+    [SerializeField] private TileBase outerBorderTile;
 
     [Header("Playable Area Bounds")]
     [SerializeField] private int areaWidth = 19;
     [SerializeField] private int areaHeight = 15;
     [SerializeField] private Vector2Int areaTopLeftCell = Vector2Int.zero;
+    [SerializeField] private bool hideOuterOutline = true;
 
     public int AreaWidth => areaWidth;
     public int AreaHeight => areaHeight;
@@ -42,7 +44,7 @@ public class BoardView : MonoBehaviour
     private Tile _groundTile;
     private Tile _solidWallTile;
     private Tile _destructibleWallTile;
-    private Tile _outerBorderTile;
+    private TileBase _outerBorderTile;
 
     private int _offsetX;
     private int _offsetY;
@@ -59,13 +61,15 @@ public class BoardView : MonoBehaviour
         _groundTile = CreateRuntimeTile(groundSprite, Color.white);
         _solidWallTile = CreateRuntimeTile(solidWallSprite, Color.white);
         _destructibleWallTile = CreateRuntimeTile(destructibleWallSprite, Color.white);
-        // If no custom outer border sprite is assigned, fall back to the solid wall sprite
-        _outerBorderTile = CreateRuntimeTile(outerBorderSprite != null ? outerBorderSprite : solidWallSprite, Color.white);
+        // Fallback to solid wall if no outer border tile/sprite is set
+        _outerBorderTile = outerBorderTile != null
+            ? outerBorderTile
+            : CreateRuntimeTile(outerBorderSprite != null ? outerBorderSprite : solidWallSprite, Color.white);
     }
 
     private void Update()
     {
-        // Smoothly glide each player's sprite toward their current grid tile
+        // Lerp players toward their target tile
         foreach (var pair in _playerObjects)
         {
             if (pair.Value == null) continue;
@@ -79,33 +83,40 @@ public class BoardView : MonoBehaviour
         }
     }
 
-    // Engine coordinates: (0,0) at top-left and +Y going down
-    // Offsets center the active grid inside the designed area, and Y is inverted for Unity Tilemap
+    // Engine uses (0,0) top-left with +Y down; Unity Tilemap uses +Y up
     public Vector3Int ToCell(int x, int y) =>
         new Vector3Int(areaTopLeftCell.x + _offsetX + x, areaTopLeftCell.y - (_offsetY + y), 0);
 
-    // Converts an engine tile into the exact center world position of that tile
     public Vector3 ToWorld(int x, int y) => wallsTilemap.GetCellCenterWorld(ToCell(x, y));
 
-    // Draws the designed area, centering the active Grid inside it and filling outer tiles
     // Problem solved: Using Bomberman.Engine.Grid to avoid clashing with «UnityEngine.Grid»
     public void RenderGrid(Bomberman.Engine.Grid grid)
     {
         floorTilemap.ClearAllTiles();
         wallsTilemap.ClearAllTiles();
 
-        // Center the active board inside the designed area (clamped to 0 if grid is larger)
+        // Center the grid inside the area
         _offsetX = Mathf.Max(0, (areaWidth - grid.Width) / 2);
         _offsetY = Mathf.Max(0, (areaHeight - grid.Height) / 2);
 
         int totalW = Mathf.Max(areaWidth, grid.Width);
         int totalH = Mathf.Max(areaHeight, grid.Height);
+        // 1-tile padding ring stops the RuleTile from drawing an outline on the outside edge
+        int pad = hideOuterOutline ? 1 : 0;
 
-        for (int ax = 0; ax < totalW; ax++)
+        for (int ax = -pad; ax < totalW + pad; ax++)
         {
-            for (int ay = 0; ay < totalH; ay++)
+            for (int ay = -pad; ay < totalH + pad; ay++)
             {
                 Vector3Int cell = new Vector3Int(areaTopLeftCell.x + ax, areaTopLeftCell.y - ay, 0);
+                bool isPaddingRing = ax < 0 || ax >= totalW || ay < 0 || ay >= totalH;
+
+                if (isPaddingRing)
+                {
+                    wallsTilemap.SetTile(cell, _outerBorderTile);
+                    continue;
+                }
+
                 floorTilemap.SetTile(cell, _groundTile);
 
                 int gx = ax - _offsetX;
@@ -131,15 +142,35 @@ public class BoardView : MonoBehaviour
                 }
             }
         }
+
+        // Hide the padding ring once all tiles are placed
+        if (hideOuterOutline)
+        {
+            for (int ax = -1; ax <= totalW; ax++)
+            {
+                HidePaddingCell(new Vector3Int(areaTopLeftCell.x + ax, areaTopLeftCell.y + 1, 0));
+                HidePaddingCell(new Vector3Int(areaTopLeftCell.x + ax, areaTopLeftCell.y - totalH, 0));
+            }
+            for (int ay = 0; ay < totalH; ay++)
+            {
+                HidePaddingCell(new Vector3Int(areaTopLeftCell.x - 1, areaTopLeftCell.y - ay, 0));
+                HidePaddingCell(new Vector3Int(areaTopLeftCell.x + totalW, areaTopLeftCell.y - ay, 0));
+            }
+        }
     }
 
-    // Called when BombermanCore fires BlockDestroyed(x, y)
+    private void HidePaddingCell(Vector3Int cell)
+    {
+        wallsTilemap.SetTileFlags(cell, TileFlags.None);
+        wallsTilemap.SetColor(cell, Color.clear);
+    }
+
     public void ClearWall(int x, int y)
     {
         wallsTilemap.SetTile(ToCell(x, y), null);
     }
 
-    // Spawns a player at their starting grid tile (player tint is applied here)
+    // Players
     public void SpawnPlayer(int playerIndex, int x, int y)
     {
         Vector3 worldPos = ToWorld(x, y);
@@ -156,13 +187,11 @@ public class BoardView : MonoBehaviour
         _playerTargets[playerIndex] = worldPos;
     }
 
-    // Updates where the player sprite should glide to after Player.Move() succeeds
     public void UpdatePlayerPosition(int playerIndex, int x, int y)
     {
         _playerTargets[playerIndex] = ToWorld(x, y);
     }
 
-    // Removes a player sprite when BombermanCore fires PlayerDied
     public void RemovePlayer(int playerIndex)
     {
         if (_playerObjects.TryGetValue(playerIndex, out var obj))
@@ -173,7 +202,7 @@ public class BoardView : MonoBehaviour
         _playerTargets.Remove(playerIndex);
     }
 
-    // Spawns a bomb when BombermanCore fires BombPlaced
+    // Bombs
     public void SpawnBomb(int x, int y)
     {
         var key = (x, y);
@@ -186,7 +215,6 @@ public class BoardView : MonoBehaviour
         // Should add a color tint too
     }
 
-    // Removes the bomb visual once it explodes
     public void RemoveBomb(int x, int y)
     {
         var key = (x, y);
@@ -197,7 +225,7 @@ public class BoardView : MonoBehaviour
         }
     }
 
-    // Spawns explosion visuals across every cell of an active Explosion
+    // Explosions
     public void SpawnExplosion(Explosion explosion)
     {
         if (explosion == null || _explosionObjects.ContainsKey(explosion)) return;
@@ -213,7 +241,6 @@ public class BoardView : MonoBehaviour
         _explosionObjects[explosion] = flames;
     }
 
-    // Removes all flame visuals when BombermanCore fires ExplosionEnded
     public void RemoveExplosion(Explosion explosion)
     {
         if (explosion == null) return;
@@ -227,7 +254,7 @@ public class BoardView : MonoBehaviour
         _explosionObjects.Remove(explosion);
     }
 
-    // Spawns power-ups when BombermanCore fires PowerUpRevealed
+    // Power-ups
     public void SpawnPowerUp(int x, int y, PowerType type)
     {
         var key = (x, y);
@@ -245,7 +272,6 @@ public class BoardView : MonoBehaviour
         _powerUpObjects[key] = obj;
     }
 
-    // Removes power-ups when BombermanCore fires PowerUpCollected
     public void RemovePowerUp(int x, int y)
     {
         var key = (x, y);
@@ -256,7 +282,6 @@ public class BoardView : MonoBehaviour
         }
     }
 
-    // Cleans up every spawned entity
     public void ClearAllEntities()
     {
         foreach (var obj in _playerObjects.Values) if (obj != null) Destroy(obj);
