@@ -1,11 +1,38 @@
+using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using Bomberman.Engine;
+
+// Lightweight payload so GameHUD works for both local BombermanCore and future online state
+public readonly struct PowerUpSlotData
+{
+    public PowerType Type { get; }
+    public float RemainingRatio { get; }
+
+    public PowerUpSlotData(PowerType type, float remainingRatio)
+    {
+        Type = type;
+        RemainingRatio = remainingRatio;
+    }
+}
 
 public class GameHUD : MonoBehaviour
 {
+    [Serializable]
+    public class PlayerPowerUpRow
+    {
+        public GameObject container;
+        public PowerUpSlotUI[] slots;
+    }
+
     [Header("HUD Texts")]
     [SerializeField] private TMP_Text timerText;
     [SerializeField] private TMP_Text[] playerScoreTexts;
+
+    [Header("Active Power-Ups")]
+    [SerializeField] private PowerUpVisuals powerUpVisuals;
+    [SerializeField] private PlayerPowerUpRow[] playerPowerUpRows;
 
     // Cached values so we don't rebuild TMP strings when nothing changed
     private int _lastSeconds = -1;
@@ -46,21 +73,70 @@ public class GameHUD : MonoBehaviour
         }
     }
 
-    // Local 2P shows both slots; online can hide unused ones or show just the local player
-    public void SetActiveScoreSlots(int count)
+    // Fills slots left-to-right (oldest first) and clears the rest so expired ones shift automatically
+    public void SetActivePowerUps(int playerIndex, IReadOnlyList<PowerUpSlotData> activePowerUps)
     {
-        if (playerScoreTexts == null) return;
+        if (playerPowerUpRows == null || playerIndex < 0 || playerIndex >= playerPowerUpRows.Length) return;
 
-        for (int i = 0; i < playerScoreTexts.Length; i++)
+        PowerUpSlotUI[] slots = playerPowerUpRows[playerIndex]?.slots;
+        if (slots == null) return;
+
+        int activeCount = activePowerUps != null ? activePowerUps.Count : 0;
+
+        for (int i = 0; i < slots.Length; i++)
         {
-            if (playerScoreTexts[i] != null)
+            PowerUpSlotUI slot = slots[i];
+            if (slot == null) continue;
+
+            if (i < activeCount)
             {
-                playerScoreTexts[i].gameObject.SetActive(i < count);
+                PowerUpSlotData data = activePowerUps[i];
+                Sprite sprite = null;
+                Color tint = Color.white;
+
+                if (powerUpVisuals != null)
+                {
+                    powerUpVisuals.TryGet(data.Type, out sprite, out tint);
+                }
+
+                slot.Set(sprite, tint, data.RemainingRatio);
+            }
+            else
+            {
+                slot.Clear();
             }
         }
     }
 
-    // Clears cached values so a restarted match always redraws 0s and the start time
+    // Local 2P shows both rows; online can hide unused ones or show just the local player
+    // **Renamed from SetActiveScoreSlots so it toggles both scores and power-up rows together**
+    public void SetActivePlayerSlots(int count)
+    {
+        if (playerScoreTexts != null)
+        {
+            for (int i = 0; i < playerScoreTexts.Length; i++)
+            {
+                if (playerScoreTexts[i] != null)
+                {
+                    playerScoreTexts[i].gameObject.SetActive(i < count);
+                }
+            }
+        }
+
+        if (playerPowerUpRows != null)
+        {
+            for (int i = 0; i < playerPowerUpRows.Length; i++)
+            {
+                GameObject container = playerPowerUpRows[i]?.container;
+                if (container != null)
+                {
+                    container.SetActive(i < count);
+                }
+            }
+        }
+    }
+
+    // Clears cached values and slots so a restarted match always redraws fresh
     public void ResetDisplay()
     {
         _lastSeconds = -1;
@@ -68,6 +144,12 @@ public class GameHUD : MonoBehaviour
         for (int i = 0; i < _lastScores.Length; i++)
         {
             _lastScores[i] = int.MinValue;
+        }
+
+        if (playerPowerUpRows == null) return;
+        for (int i = 0; i < playerPowerUpRows.Length; i++)
+        {
+            SetActivePowerUps(i, null);
         }
     }
 

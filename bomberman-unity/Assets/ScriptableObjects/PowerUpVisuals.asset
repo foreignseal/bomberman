@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7be671ea604f9b468a7dbe200e1f759, type: 3}
+  m_Name: PowerUpVisuals
+  m_EditorClassIdentifier: Assembly-CSharp::PowerUpVisuals
+  entries:
+  - type: 0
+    sprite: {fileID: 21300000, guid: 9521d15f140d8904d91bda87f0ef0206, type: 3}
+    tint: {r: 0.735849, g: 0.50062114, b: 0.079832695, a: 1}
+  - type: 1
+    sprite: {fileID: 21300000, guid: 32a764e2896b6b34fb5b9fe54956ff1f, type: 3}
+    tint: {r: 1, g: 0.43867922, b: 0.43867922, a: 1}
+  - type: 2
+    sprite: {fileID: 21300000, guid: 1a41e6a227ff53748bd18d3c4fb791f0, type: 3}
+    tint: {r: 0.5801887, g: 1, b: 0.98229253, a: 1}
+  - type: 3
+    sprite: {fileID: 21300000, guid: d79f10ad984e8734dbe7f9d95b3a4b27, type: 3}
+    tint: {r: 0.7264151, g: 0, b: 0.0444529, a: 1}
+  - type: 4
+    sprite: {fileID: 21300000, guid: 8119b47d0c81b774b8c6f298b9a7d2be, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - type: 5
+    sprite: {fileID: 21300000, guid: 4db57c72d7cb221478508be8fefbb714, type: 3}
+    tint: {r: 0.41037738, g: 0.718354, b: 1, a: 1}
+  - type: 6
+    sprite: {fileID: 21300000, guid: 5cc96426414213f42a54e7c2dc054d8d, type: 3}
+    tint: {r: 1, g: 0.5976348, b: 0.18396229, a: 1}
+  - type: 7
+    sprite: {fileID: 21300000, guid: 92eefe0ec0bc1aa4daa89517a25bf6b9, type: 3}
+    tint: {r: 0.81715226, g: 0.6462264, b: 1, a: 1}

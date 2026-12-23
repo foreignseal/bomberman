@@ -21,7 +21,9 @@ namespace Bomberman.Engine
         public PowerType Type { get; }
         public bool IsHidden { get; private set; }
 
+        public int TotalTicks { get; }
         public int RemainingTicks { get; private set; }
+        public float RemainingRatio => TotalTicks > 0 ? (float)RemainingTicks / TotalTicks : 0f;
         public bool IsExpired => RemainingTicks <= 0;
 
         public PowerUp(int x, int y, PowerType type, bool isHidden = true)
@@ -30,7 +32,8 @@ namespace Bomberman.Engine
             Y = y;
             Type = type;
             IsHidden = isHidden;
-            RemainingTicks = GetDuration(type) * BombermanCore.TicksPerSecond;
+            TotalTicks = GetDuration(type) * BombermanCore.TicksPerSecond;
+            RemainingTicks = TotalTicks;
         }
 
         public void Reveal() => IsHidden = false;
@@ -42,7 +45,7 @@ namespace Bomberman.Engine
 
         public void Refresh()
         {
-            RemainingTicks = GetDuration(Type) * BombermanCore.TicksPerSecond;
+            RemainingTicks = TotalTicks;
         }
 
         public int GetDuration(PowerType type)

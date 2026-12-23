@@ -37,6 +37,9 @@ public class LocalGameController : MonoBehaviour
     private float _tickAccumulator;
     private const float TickInterval = 1f / BombermanCore.TicksPerSecond;
 
+    // Reused each tick to avoid allocating a new list when refreshing power-up bars
+    private readonly List<PowerUpSlotData> _powerUpBuffer = new List<PowerUpSlotData>(5);
+
     private void Awake()
     {
         BindInputActions();
@@ -103,7 +106,7 @@ public class LocalGameController : MonoBehaviour
         if (gameHUD != null)
         {
             gameHUD.ResetDisplay();
-            gameHUD.SetActiveScoreSlots(Game.Players.Count);
+            gameHUD.SetActivePlayerSlots(Game.Players.Count);
             RefreshHUD();
         }
 
@@ -140,7 +143,11 @@ public class LocalGameController : MonoBehaviour
             ticked = true;
         }
 
-        if (ticked) RefreshTimer();
+        if (ticked)
+        {
+            RefreshTimer();
+            RefreshPowerUps();
+        }
     }
 
     // Converts a Unity Vector2 input into one cardinal engine step
@@ -304,11 +311,13 @@ public class LocalGameController : MonoBehaviour
     {
         boardView.RemovePowerUp(x, y);
         RefreshScores();
+        RefreshPowerUps();
         Debug.Log($"[LocalMatch] Player {(player == Player1 ? 1 : 2)} collected {powerUp.Type} (Score: {player.Score})");
     }
 
     private void OnPowerUpExpired(Player player, PowerUp powerUp)
     {
+        RefreshPowerUps();
         Debug.Log($"[LocalMatch] Player {(player == Player1 ? 1 : 2)}'s {powerUp.Type} expired");
     }
 
@@ -317,6 +326,7 @@ public class LocalGameController : MonoBehaviour
         int index = player == Player1 ? 0 : 1;
         boardView.RemovePlayer(index);
         RefreshScores();
+        RefreshPowerUps();
         Debug.Log($"[LocalMatch] Player {index + 1} died!");
     }
 
@@ -330,6 +340,7 @@ public class LocalGameController : MonoBehaviour
     {
         RefreshTimer();
         RefreshScores();
+        RefreshPowerUps();
     }
 
     private void RefreshTimer()
@@ -346,6 +357,30 @@ public class LocalGameController : MonoBehaviour
         for (int i = 0; i < Game.Players.Count; i++)
         {
             gameHUD.SetScore(i, Game.Players[i].Score);
+        }
+    }
+
+    private void RefreshPowerUps()
+    {
+        if (gameHUD == null || Game == null) return;
+
+        for (int i = 0; i < Game.Players.Count; i++)
+        {
+            Player player = Game.Players[i];
+            _powerUpBuffer.Clear();
+
+            // Clear HUD right away on death instead of waiting for the next tick
+            if (player.IsAlive)
+            {
+                var active = player.ActivePowerUps;
+                for (int j = 0; j < active.Count; j++)
+                {
+                    PowerUp p = active[j];
+                    _powerUpBuffer.Add(new PowerUpSlotData(p.Type, p.RemainingRatio));
+                }
+            }
+
+            gameHUD.SetActivePowerUps(i, _powerUpBuffer);
         }
     }
 }

@@ -32,6 +32,7 @@ public class BoardView : MonoBehaviour
     [SerializeField] private GameObject powerUpPrefab;
 
     [Header("Visual Settings")]
+    [SerializeField] private PowerUpVisuals powerUpVisuals;
     [SerializeField] private float playerLerpSpeed = 16f;
     [SerializeField] private Color[] playerColors =
     {
@@ -264,9 +265,11 @@ public class BoardView : MonoBehaviour
         obj.name = $"PowerUp_{type}_{x}_{y}";
 
         var sr = obj.GetComponent<SpriteRenderer>();
-        if (sr != null)
+        if (sr != null && powerUpVisuals != null && powerUpVisuals.TryGet(type, out var sprite, out var tint))
         {
-            sr.color = GetPowerUpColor(type);
+            // Keep the prefab's placeholder sprite if this upgrade doesn't have one assigned yet
+            if (sprite != null) sr.sprite = sprite;
+            sr.color = tint;
         }
 
         _powerUpObjects[key] = obj;
@@ -305,22 +308,5 @@ public class BoardView : MonoBehaviour
         tile.sprite = sprite;
         tile.color = color;
         return tile;
-    }
-
-    // Temporary Colors
-    private static Color GetPowerUpColor(PowerType type)
-    {
-        return type switch
-        {
-            PowerType.MoreBomb => new Color(0.2f, 0.2f, 0.2f, 1f),
-            PowerType.MoreRange => new Color(1f, 0.35f, 0.1f, 1f),
-            PowerType.Speed => new Color(0.2f, 0.85f, 1f, 1f),
-            PowerType.Remote => new Color(1f, 0.2f, 0.6f, 1f),
-            PowerType.NoClip => new Color(0.75f, 0.45f, 1f, 1f),
-            PowerType.BombNoClip => new Color(0.4f, 0.9f, 0.4f, 1f),
-            PowerType.BlastNoClip => new Color(1f, 0.65f, 0.2f, 1f),
-            PowerType.Invincible => new Color(1f, 0.95f, 0.25f, 1f),
-            _ => Color.white
-        };
     }
 }
